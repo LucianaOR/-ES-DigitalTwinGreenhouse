@@ -1,0 +1,67 @@
+:root {
+  color: #ecf3ef;
+  background: #101714;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+
+.shell {
+  width: min(100% - 2rem, 1080px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(4rem, 12vh, 8rem) 0 3rem;
+}
+
+.hero { max-width: 720px; }
+.eyebrow, .card-label { margin: 0; color: #8ca79a; font-size: .85rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+h1 { margin: .4rem 0 1rem; font-size: clamp(3.2rem, 10vw, 6.6rem); font-weight: 650; letter-spacing: -.06em; line-height: .95; }
+.description { margin: 0; color: #b9c8c1; font-size: clamp(1.1rem, 2vw, 1.35rem); line-height: 1.55; }
+
+.status-card { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-top: clamp(3rem, 8vh, 5.5rem); padding: 1.5rem; border: 1px solid #2a3b33; border-radius: 12px; background: #16211c; }
+.connection-status { margin: .5rem 0 0; font-size: 1.25rem; font-weight: 600; }
+.service-badge { display: inline-flex; align-items: center; flex: none; gap: .5rem; color: #b9c8c1; font-size: .9rem; white-space: nowrap; }
+.status-indicator { width: .65rem; height: .65rem; border-radius: 50%; background: #b08d57; }
+.online .status-indicator { background: #56b887; }
+.offline .status-indicator { background: #d56b5d; }
+
+.telemetry-panel { margin-top: 1rem; padding: 1.5rem; border: 1px solid #26352e; border-radius: 12px; background: #121b17; }
+.panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+h2 { margin: .35rem 0 0; font-size: 1.25rem; font-weight: 650; }
+.refresh-note { margin: 0; color: #8ca79a; font-size: .9rem; }
+.empty-state { margin: 2rem 0 .5rem; color: #b9c8c1; font-size: 1rem; }
+.warning { color: #e5a062; }
+.telemetry-meta { display: flex; flex-wrap: wrap; gap: .65rem 1rem; margin: 1.5rem 0; color: #a9bbb1; font-size: .9rem; }
+.data-source, .freshness { padding: .2rem .55rem; border: 1px solid #365444; border-radius: 99px; color: #b9c8c1; font-weight: 650; }
+.data-source.test { border-color: #866b3d; color: #e5c683; }
+.freshness.stale { border-color: #85554d; color: #e4a299; }
+.measurements { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; margin: 0; }
+.measurements div { padding: 1rem; border: 1px solid #26352e; border-radius: 8px; background: #16211c; }
+dt { color: #a9bbb1; font-size: .85rem; }
+dd { margin: .45rem 0 0; font-size: 1.1rem; font-weight: 650; }
+
+@media (max-width: 680px) {
+  .status-card { align-items: flex-start; flex-direction: column; }
+  .panel-heading { align-items: flex-start; flex-direction: column; }
+  .measurements { grid-template-columns: 1fr 1fr; }
+}
+
+.shell { padding-top: clamp(2.5rem, 7vh, 5rem); }
+.measurements { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.footnote { color: #91a69a; font-size: .84rem; line-height: 1.5; margin: 1rem 0 0; }
+.period { display: flex; align-items: center; gap: .6rem; color: #b9c8c1; font-size: .9rem; }
+.period select { background: #1b2b23; color: #ecf3ef; border: 1px solid #40594b; border-radius: 6px; padding: .5rem; font: inherit; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: .75rem; margin-top: 1.25rem; }
+.chart { min-width: 0; padding: 1rem; border: 1px solid #26352e; border-radius: 8px; background: #16211c; }
+.chart h3 { margin: 0; font-size: 1rem; }.chart h3 span { color: #91a69a; font-weight: 400; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg text { fill: #a9bbb1; font-size: 11px; }.gridline { stroke: #354a3e; stroke-width: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: .8rem; color: #b9c8c1; font-size: .8rem; }.legend span { display: flex; align-items: center; gap: .35rem; }.legend i { width: .6rem; height: .6rem; border-radius: 50%; }
+
+.environment-alerts { margin: 0 0 1.25rem; padding: 1rem; border: 1px solid #40594b; border-radius: 8px; }
+.environment-alerts h3 { margin: 0; font-size: 1rem; }
+.environment-alerts p { margin: .6rem 0 0; }
+.alert-warning { color: #ffd28b; font-weight: 650; }
+.alert-critical { color: #ffd6d1; background: #772f2b; border: 1px solid #ed8579; border-radius: 6px; padding: .65rem; font-weight: 700; }
