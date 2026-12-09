@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { startControlSession } from './controlSession'
+
+const Greenhouse3D = lazy(() => import('./Greenhouse3D'))
 
 type Telemetry = {
   device_id: string; temperature_c: number; air_humidity_pct: number
   soil_left_pct: number; soil_right_pct: number; fan_commanded_on: boolean
-  light_lux?: number; light_commanded_on?: boolean; data_source: 'real' | 'test'
+  light_lux?: number; light_commanded_on?: boolean; fan_mode?: 'auto' | 'manual'; data_source: 'real' | 'test'
 }
 type RecordItem = { received_at: string; telemetry: Telemetry }
 type Latest = { status: 'no_data'; telemetry: null } | (RecordItem & { status: 'ok'; freshness: 'fresh' | 'stale'; age_seconds: number; stale_after_seconds: number; environmental_warnings: string[]; warning_limits: { temperature_high_c: number; temperature_critical_c: number; humidity_low_pct: number; humidity_high_pct: number } })
-type History = { status: 'ok'; records: RecordItem[]; limit: number }
+type History = { records: RecordItem[]; aggregated: boolean; count: number }
+type HistoryView = { periods: (Telemetry & { received_at: string })[][]; aggregated: boolean; count: number }
 type Series = { key: keyof Telemetry; label: string; color: string }
 
 const dateTime = (s: string) => new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(s))
-const value = (v: number | undefined, unit: string) => v === undefined ? 'Indisponível' : `${v.toFixed(1)} ${unit}`
-const commanded = (v: boolean | undefined) => v === undefined ? 'Indisponível' : v ? 'Ligada' : 'Desligada'
 
 export default function App() {
   const [latest, setLatest] = useState<Latest | null>(null)
@@ -20,7 +22,10 @@ export default function App() {
   const [api, setApi] = useState<'loading' | 'online' | 'offline'>('loading')
   const [historyError, setHistoryError] = useState(false)
   const [hours, setHours] = useState(1)
+  const [tab, setTab] = useState<'overview' | 'history' | 'system'>('overview')
   const [now, setNow] = useState(Date.now())
+
+  useEffect(() => { void startControlSession() }, [])
 
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id) }, [])
 
@@ -37,10 +42,16 @@ export default function App() {
       }
       try {
         const start = new Date(Date.now() - hours * 3600000).toISOString()
-        const params = new URLSearchParams({ start, limit: '5000', data_source: 'real' })
-        const response = await fetch(`/api/v1/telemetry/history?${params}`, { signal: controller.signal })
+        const params = new URLSearchParams({ start })
+        const response = await fetch(`/api/v1/telemetry/history-view?${params}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Histórico indisponível')
-        setHistory(await response.json() as History)
+        const data = await response.json() as HistoryView
+        const records: RecordItem[] = []
+        data.periods.forEach((period, i) => {
+          if (i && period.length) records.push({ received_at: period[0].received_at, telemetry: {} as Telemetry })
+          period.forEach(row => records.push({ received_at: row.received_at, telemetry: row as unknown as Telemetry }))
+        })
+        setHistory({ records, aggregated: data.aggregated, count: data.count })
         setHistoryError(false)
       } catch (error) {
         if (!controller.signal.aborted) { setHistory(null); setHistoryError(true) }
@@ -61,32 +72,23 @@ export default function App() {
     : 'Telemetria real recente recebida'
 
   return <main className="shell">
-    <header className="hero"><p className="eyebrow">Monitorização da estufa</p><h1>GreenTwin</h1><p className="description">Leituras e histórico da miniestufa física.</p><p className="footnote">Cultura planeada: feijão-comum (<i>Phaseolus vulgaris</i>) · Estado: aguardando sementeira</p></header>
-    <section className="status-card" aria-live="polite">
-      <div><p className="card-label">Estado da comunicação</p><p className="connection-status">{status}</p></div>
-      <span className={`service-badge ${api}`}><span className="status-indicator" />API: {api === 'online' ? 'disponível' : api === 'offline' ? 'indisponível' : 'a verificar'}</span>
-    </section>
-    <section className="telemetry-panel" aria-labelledby="current-title">
-      <div className="panel-heading"><div><p className="card-label">Receção MQTT</p><h2 id="current-title">Última telemetria</h2></div><p className="refresh-note">Atualização a cada 5 segundos</p></div>
-      {!reading ? <p className="empty-state">{api === 'offline' ? 'Não foi possível consultar a API.' : 'Ainda não foram recebidas mensagens válidas.'}</p> : <>
-        <div className="telemetry-meta"><span className={`data-source ${reading.telemetry.data_source}`}>{reading.telemetry.data_source === 'real' ? 'Dados reais' : 'Dados de teste'}</span><span className={`freshness ${current ? 'fresh' : 'stale'}`}>{current ? 'Receção recente' : 'Receção desatualizada'}</span><span>Dispositivo: {reading.telemetry.device_id}</span><span>Recebido: {dateTime(reading.received_at)}</span></div>
+    <header className="topbar"><div className="brand"><span className="brand-mark" aria-hidden="true">◈</span><div><strong>GreenTwin</strong><small>ESTUFA · GÉMEO DIGITAL</small></div></div><div className="topbar-meta"><span className={`service-badge ${api}`}><span className="status-indicator" />{api === 'online' ? 'API disponível' : api === 'offline' ? 'API indisponível' : 'A verificar'}</span><span>{reading?.telemetry.device_id ?? 'Sem dispositivo'}</span><span>{reading ? `Atualizado ${dateTime(reading.received_at)}` : 'Sem atualização'}</span></div></header>
+    <nav className="app-nav" aria-label="Secções principais">{([['overview','Visão geral'],['history','Histórico'],['system','Estado do sistema']] as const).map(([id,label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}</nav>
+    <div hidden={tab !== 'overview'}><Suspense fallback={<section className="telemetry-panel">A carregar modelo 3D…</section>}><Greenhouse3D telemetry={reading?.telemetry ?? null} current={Boolean(current)} warnings={warnings} /></Suspense></div>
+    <div hidden={tab !== 'system'}><div className="page-heading"><p className="card-label">Monitorização</p><h1>Estado do sistema</h1><p>Comunicação, atualidade dos dados e avisos ambientais.</p></div>
+    <section className="telemetry-panel operational-panel" aria-labelledby="operational-title"><div className="panel-heading"><div><p className="card-label">Saúde do sistema</p><h2 id="operational-title">Estado operacional</h2></div></div><div className="operational-grid"><div className="operational-item"><span>Comunicação</span><strong>{api === 'online' ? 'API disponível' : api === 'offline' ? 'API indisponível' : 'A verificar'}</strong><p>{status}</p></div><div className="operational-item"><span>Atualização dos dados</span><strong>{!reading ? 'Sem dados' : current ? 'Recente' : 'Desatualizada'}</strong><p>{reading ? dateTime(reading.received_at) : 'A aguardar a primeira leitura'}</p></div><div className="operational-item"><span>Controlo local</span><strong>{current && reading?.telemetry.data_source === 'real' ? 'Consultar componente' : 'Indisponível'}</strong><p>Selecione a ventoinha ou a luz para verificar a disponibilidade.</p></div></div>
         <div className="environment-alerts" aria-live="polite">
           <h3>Avisos ambientais</h3>
-          {!current || reading.telemetry.data_source !== 'real' ? <p>Indisponíveis: sem leitura real recente.</p> : warnings.length === 0 ? <p>Sem avisos para a leitura recente.</p> : warnings.map(w => <p key={w} className={w === 'temperature_critical' ? 'alert-critical' : 'alert-warning'}>{({ temperature_high: 'Temperatura elevada', temperature_critical: 'Temperatura excessivamente elevada', humidity_low: 'Humidade baixa', humidity_high: 'Humidade elevada' } as Record<string, string>)[w]}</p>)}
-          <p className="footnote">Referências experimentais: temperatura elevada ≥ {reading.warning_limits.temperature_high_c} °C, excessiva ≥ {reading.warning_limits.temperature_critical_c} °C; humidade {reading.warning_limits.humidity_low_pct}–{reading.warning_limits.humidity_high_pct}%. Não são valores ótimos universais nem diagnósticos.</p>
+          {!current || !reading || reading.telemetry.data_source !== 'real' ? <p>Indisponíveis: sem leitura real recente.</p> : warnings.length === 0 ? <p>Sem avisos para a leitura recente.</p> : warnings.map(w => <p key={w} className={w === 'temperature_critical' ? 'alert-critical' : 'alert-warning'}>{({ temperature_high: 'Temperatura elevada', temperature_critical: 'Temperatura excessivamente elevada', humidity_low: 'Humidade baixa', humidity_high: 'Humidade elevada' } as Record<string, string>)[w]}</p>)}
+          {reading && <p className="footnote">Referências experimentais: temperatura elevada ≥ {reading.warning_limits.temperature_high_c} °C, excessiva ≥ {reading.warning_limits.temperature_critical_c} °C; humidade {reading.warning_limits.humidity_low_pct}–{reading.warning_limits.humidity_high_pct}%. Não são valores ótimos universais nem diagnósticos.</p>}
         </div>
-        <dl className="measurements">{[
-          ['Temperatura do ar', value(reading.telemetry.temperature_c, '°C')], ['Humidade do ar', value(reading.telemetry.air_humidity_pct, '%')],
-          ['Solo esquerdo', value(reading.telemetry.soil_left_pct, '%')], ['Solo direito', value(reading.telemetry.soil_right_pct, '%')],
-          ['Luminosidade', value(reading.telemetry.light_lux, 'lux')], ['Ventoinha comandada', commanded(reading.telemetry.fan_commanded_on)], ['Luz comandada', commanded(reading.telemetry.light_commanded_on)],
-        ].map(([label, val]) => <div key={label}><dt>{label}</dt><dd>{val}</dd></div>)}</dl>
         <p className="footnote">Últimos valores recebidos; quando desatualizados não representam as condições atuais. Os estados dos atuadores são comandados e não confirmam o estado físico.</p>
-      </>}
     </section>
+    </div><div hidden={tab !== 'history'}><div className="page-heading"><p className="card-label">Análise temporal</p><h1>Histórico</h1><p>Leituras reais da estufa ao longo do tempo.</p></div>
     <section className="telemetry-panel" aria-labelledby="history-title">
       <div className="panel-heading"><div><p className="card-label">Dados reais · hora local</p><h2 id="history-title">Histórico</h2></div><label className="period">Período <select value={hours} onChange={e => { setHistory(null); setHours(Number(e.target.value)) }}><option value={1}>Última hora</option><option value={6}>Últimas 6 horas</option><option value={24}>Últimas 24 horas</option></select></label></div>
       {historyError ? <p className="empty-state warning">Não foi possível carregar o histórico.</p> : !history ? <p className="empty-state">A carregar histórico…</p> : history.records.length === 0 ? <p className="empty-state">Sem leituras reais neste período.</p> : <>
-        <p className="footnote">{history.records.length} leituras · {dateTime(history.records[0].received_at)} — {dateTime(history.records[history.records.length - 1].received_at)}{history.records.length === history.limit ? ' · limite atingido: apresentadas as leituras mais recentes' : ''}</p>
+        <p className="footnote">{history.count} leituras · {dateTime(history.records[0].received_at)} — {dateTime(history.records[history.records.length - 1].received_at)}{history.aggregated ? ' · visualização reduzida com extremos preservados' : ' · amostras individuais'}</p>
         <div className="charts">
           <Chart title="Temperatura" unit="°C" records={history.records} series={[{ key: 'temperature_c', label: 'Ar', color: '#e3a46f' }]} />
           <Chart title="Humidade" unit="%" records={history.records} series={[{ key: 'air_humidity_pct', label: 'Ar', color: '#80c5de' }, { key: 'soil_left_pct', label: 'Solo esquerdo', color: '#a5d29c' }, { key: 'soil_right_pct', label: 'Solo direito', color: '#d6c784' }]} />
@@ -94,6 +96,7 @@ export default function App() {
         </div>
       </>}
     </section>
+    </div>
   </main>
 }
 

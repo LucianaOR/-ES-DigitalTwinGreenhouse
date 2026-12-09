@@ -29,6 +29,8 @@ class Telemetry:
     data_source: str
     light_lux: float | None = None
     light_commanded_on: bool | None = None
+    fan_mode: str | None = None
+    remote_control_ready: bool | None = None
     boot_id: str | None = None
     sample_seq: int | None = None
     acquisition_uptime_ms: int | None = None
@@ -122,6 +124,14 @@ def parse_telemetry(payload: bytes | str) -> Telemetry:
     if "light_commanded_on" in data and not isinstance(light_commanded_on, bool):
         raise TelemetryValidationError("light_commanded_on tem de ser booleano.")
 
+    fan_mode = data.get("fan_mode")
+    if "fan_mode" in data and fan_mode not in ("auto", "manual"):
+        raise TelemetryValidationError("fan_mode tem de ser auto ou manual.")
+
+    remote_control_ready = data.get("remote_control_ready")
+    if "remote_control_ready" in data and not isinstance(remote_control_ready, bool):
+        raise TelemetryValidationError("remote_control_ready tem de ser booleano.")
+
     boot_id = data.get("boot_id")
     sample_seq = data.get("sample_seq")
     if ("boot_id" in data) != ("sample_seq" in data):
@@ -158,6 +168,8 @@ def parse_telemetry(payload: bytes | str) -> Telemetry:
         data_source=data_source,
         light_lux=light_lux,
         light_commanded_on=light_commanded_on,
+        fan_mode=fan_mode,
+        remote_control_ready=remote_control_ready,
         boot_id=boot_id.strip() if boot_id is not None else None,
         sample_seq=sample_seq,
         acquisition_uptime_ms=acquisition_uptime_ms,

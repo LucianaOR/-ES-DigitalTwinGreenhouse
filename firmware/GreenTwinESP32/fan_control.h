@@ -10,3 +10,11 @@ inline bool automaticFanState(bool previous, float temperature, bool valid) {
   if (temperature <= FAN_OFF_C) return false;
   return previous;
 }
+
+// A proteção remota reutiliza o limiar automático de ligação de 27 °C.
+inline bool remoteOffAllowed(float temperature, bool valid, unsigned long long ageMs) {
+  return valid && ageMs <= 10000ULL && temperature < FAN_ON_C;
+}
+inline bool remoteSafetyOverride(float temperature, bool valid, unsigned long long ageMs) {
+  return !valid || ageMs > 10000ULL || temperature >= FAN_ON_C;
+}

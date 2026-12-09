@@ -21,7 +21,7 @@ def test_without_credentials_preserves_anonymous_connection(monkeypatch: pytest.
 
 
 def test_app_configures_credentials_before_connecting(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MQTT_HOST", "192.168.1.127")
+    monkeypatch.setenv("MQTT_HOST", "broker.example")
     monkeypatch.setenv("MQTT_PORT", "1883")
     monkeypatch.setenv("MQTT_USERNAME", "greentwin")
     monkeypatch.setenv("MQTT_PASSWORD", "example-secret")
@@ -30,7 +30,7 @@ def test_app_configures_credentials_before_connecting(monkeypatch: pytest.Monkey
         app = create_app()
     client = client_factory.return_value
     client.username_pw_set.assert_called_once_with("greentwin", "example-secret")
-    client.connect_async.assert_called_once_with("192.168.1.127", 1883, keepalive=60)
+    client.connect_async.assert_called_once_with("broker.example", 1883, keepalive=60)
     assert client.method_calls.index(next(c for c in client.method_calls if c[0] == "username_pw_set")) < client.method_calls.index(next(c for c in client.method_calls if c[0] == "connect_async"))
     client.loop_start.assert_called_once_with()
     assert "example-secret" not in repr(app.extensions["mqtt_consumer"]._config)

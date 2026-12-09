@@ -11,6 +11,7 @@ import paho.mqtt.client as mqtt
 
 from .telemetry import TelemetryStore, TelemetryValidationError, parse_telemetry
 from .storage import SampleIdentityConflict
+from .command_contract import ACK_TOPIC
 
 TELEMETRY_TOPIC = "greentwin/v1/telemetry"
 LOGGER = logging.getLogger(__name__)
@@ -66,8 +67,20 @@ class MqttConsumer:
         )
         if config.username is not None:
             self._client.username_pw_set(config.username, config.password)
+        self.ack_handler = None
         self._client.on_connect = self._on_connect
         self._client.on_message = self._on_message
+
+    def command_channel_authenticated(self) -> bool:
+        return bool(self._config.username and self._config.password)
+
+    def connected(self) -> bool:
+        return self._client.is_connected()
+
+    def publish_command(self, topic: str, payload: str) -> bool:
+        if not self.connected():
+            return False
+        return self._client.publish(topic, payload, qos=0, retain=False).rc == mqtt.MQTT_ERR_SUCCESS
 
     def start(self) -> None:
         """Inicia reconexão em segundo plano; falhas do broker não derrubam a API."""
@@ -112,7 +125,12 @@ class MqttConsumer:
             )
             return
         client.subscribe(self._config.topic, qos=0)
+        client.subscribe(ACK_TOPIC, qos=0)
         LOGGER.info("Subscrito no tópico MQTT %s", self._config.topic)
 
     def _on_message(self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage) -> None:
-        self.handle_payload(message.payload)
+        if message.topic == ACK_TOPIC:
+            if self.ack_handler and not message.retain:
+                self.ack_handler(message.payload)
+        elif message.topic == self._config.topic:
+            self.handle_payload(message.payload)

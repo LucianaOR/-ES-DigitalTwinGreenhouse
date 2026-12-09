@@ -100,3 +100,30 @@ def test_invalid_optional_light_fields_rejected(field: str, value: object) -> No
     data[field] = value
     with pytest.raises(ValueError, match=field):
         parse_telemetry(json.dumps(data))
+
+
+def test_optional_fan_mode_backwards_compatible():
+    import json
+    data = json.loads(VALID_PAYLOAD)
+    assert 'fan_mode' not in parse_telemetry(VALID_PAYLOAD).as_dict()
+    data['fan_mode'] = 'auto'
+    assert parse_telemetry(json.dumps(data)).fan_mode == 'auto'
+    data['fan_mode'] = 'unknown'
+    with pytest.raises(ValueError, match='fan_mode'):
+        parse_telemetry(json.dumps(data))
+
+
+def test_fan_mode_and_command_survive_mqtt_storage_and_api():
+    import json
+    app = create_app({'MQTT_AUTOSTART': False})
+    consumer = MqttConsumer(app.extensions['telemetry_store'], MqttConfig('localhost', 1883, 'greentwin/v1/telemetry', 'test'))
+    data = json.loads(VALID_PAYLOAD)
+    data.update(fan_mode='manual', fan_commanded_on=True)
+    assert consumer.handle_payload(json.dumps(data))
+    result = app.test_client().get('/api/v1/telemetry/latest').get_json()['telemetry']
+    assert result['fan_mode'] == 'manual' and result['fan_commanded_on'] is True
+    data.pop('fan_mode')
+    data['fan_commanded_on'] = False
+    assert consumer.handle_payload(json.dumps(data))
+    result = app.test_client().get('/api/v1/telemetry/latest').get_json()['telemetry']
+    assert 'fan_mode' not in result and result['fan_commanded_on'] is False

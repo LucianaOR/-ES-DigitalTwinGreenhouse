@@ -29,6 +29,7 @@ Cada mensagem deve ser um objecto JSON UTF-8 com o seguinte formato:
 | `soil_left_pct` | Número finito entre 0 e 100; índice relativo à calibração. |
 | `soil_right_pct` | Número finito entre 0 e 100; índice relativo à calibração. |
 | `fan_commanded_on` | Booleano. É telemetria recebida, não um comando remoto. |
+| `fan_mode` | Opcional: `auto` ou `manual`, modo comunicado pelo firmware. Mensagens antigas podem omiti-lo. |
 | `light_lux` | Opcional; número finito não negativo em lux. |
 | `light_commanded_on` | Opcional; booleano, estado comandado da luz, sem confirmação física. |
 | `uptime_ms` | Inteiro entre 0 e 2⁶⁴−1. |
