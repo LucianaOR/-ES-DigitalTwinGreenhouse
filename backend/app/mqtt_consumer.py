@@ -1,4 +1,4 @@
-"""Cliente MQTT de receção; não publica comandos nem controla actuadores."""
+"""Cliente MQTT de telemetria e comandos de teste."""
 
 from __future__ import annotations
 
@@ -6,11 +6,13 @@ from dataclasses import dataclass, field
 import logging
 import os
 import sqlite3
+import json
 
 import paho.mqtt.client as mqtt
 
 from .telemetry import TelemetryStore, TelemetryValidationError, parse_telemetry
 from .storage import SampleIdentityConflict
+from .commands import (TEST_COMMAND_TOPIC, TEST_ACK_TOPIC)
 
 TELEMETRY_TOPIC = "greentwin/v1/telemetry"
 LOGGER = logging.getLogger(__name__)
@@ -59,6 +61,7 @@ class MqttConsumer:
     def __init__(self, store: TelemetryStore, config: MqttConfig) -> None:
         self._store = store
         self._config = config
+        self.command_registry = None
         self._client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
             client_id=config.client_id,
@@ -77,6 +80,45 @@ class MqttConsumer:
     def stop(self) -> None:
         self._client.loop_stop()
         self._client.disconnect()
+
+    
+    def publish_test_command(self, command: dict) -> bool:
+        """Publica um comando exclusivamente de teste."""
+
+        if not self._client.is_connected():
+            LOGGER.warning("Broker MQTT indisponível.")
+            return False
+
+        payload = json.dumps(command)
+
+        properties = mqtt.Properties(
+            mqtt.PacketTypes.PUBLISH
+        )
+
+        properties.MessageExpiryInterval = 5
+
+        try:
+            result = self._client.publish(
+                TEST_COMMAND_TOPIC,
+                payload,
+                qos=1,
+                retain=False,
+                properties=properties,
+            )
+
+            if result.rc != mqtt.MQTT_ERR_SUCCESS:
+                return False
+
+            result.wait_for_publish(timeout=2.0)
+
+            return result.is_published()
+
+        except (RuntimeError, ValueError):
+            LOGGER.exception(
+                "Falha na publicação do comando de teste."
+            )
+            return False
+
 
     def handle_payload(self, payload: bytes | str) -> bool:
         """Valida e armazena uma carga MQTT. Devolve False para mensagens rejeitadas."""
@@ -112,7 +154,49 @@ class MqttConsumer:
             )
             return
         client.subscribe(self._config.topic, qos=0)
+        if self.command_registry is not None:
+            client.subscribe(TEST_ACK_TOPIC, qos=1)
         LOGGER.info("Subscrito no tópico MQTT %s", self._config.topic)
 
-    def _on_message(self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage) -> None:
-        self.handle_payload(message.payload)
+    
+    def _on_message(
+        self,
+        client: mqtt.Client,
+        userdata: object,
+        message: mqtt.MQTTMessage,
+    ) -> None:
+
+        if message.topic == TEST_ACK_TOPIC:
+
+            if self.command_registry is None:
+                return
+
+            if message.retain:
+                return
+
+            try:
+                data = json.loads(message.payload)
+
+            except (ValueError, UnicodeDecodeError):
+                LOGGER.warning(
+                    "Confirmação MQTT inválida."
+                )
+                return
+
+            accepted = (
+                self.command_registry.acknowledge(data)
+            )
+
+            if accepted:
+                LOGGER.info(
+                    "Confirmação recebida: %s",
+                    data.get("command_id"),
+                )
+            else:
+                LOGGER.warning(
+                    "Confirmação rejeitada ou expirada."
+                )
+
+        elif message.topic == self._config.topic:
+            self.handle_payload(message.payload)
+

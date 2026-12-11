@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import Greenhouse3D from './components/Greenhouse3D'
+import SimulationPanel from './components/SimulationPanel'
+import ControlPanel from './components/ControlPanel'
 
 type Telemetry = {
   device_id: string; temperature_c: number; air_humidity_pct: number
@@ -20,6 +23,8 @@ export default function App() {
   const [api, setApi] = useState<'loading' | 'online' | 'offline'>('loading')
   const [historyError, setHistoryError] = useState(false)
   const [hours, setHours] = useState(1)
+  const [mode, setMode] = useState<'monitoring' | 'simulation'>('monitoring')
+  const [historySource, setHistorySource] = useState<'real' | 'test'>('real')
   const [now, setNow] = useState(Date.now())
 
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id) }, [])
@@ -37,7 +42,7 @@ export default function App() {
       }
       try {
         const start = new Date(Date.now() - hours * 3600000).toISOString()
-        const params = new URLSearchParams({ start, limit: '5000', data_source: 'real' })
+        const params = new URLSearchParams({start, limit: '5000', data_source: historySource})
         const response = await fetch(`/api/v1/telemetry/history?${params}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Histórico indisponível')
         setHistory(await response.json() as History)
@@ -49,7 +54,7 @@ export default function App() {
     void refresh()
     const id = window.setInterval(() => void refresh(), 5000)
     return () => { controller.abort(); window.clearInterval(id) }
-  }, [hours])
+  }, [hours, historySource])
 
   const reading = latest?.status === 'ok' ? latest : null
   const current = reading && reading.freshness === 'fresh' && now - Date.parse(reading.received_at) <= reading.stale_after_seconds * 1000
@@ -61,7 +66,43 @@ export default function App() {
     : 'Telemetria real recente recebida'
 
   return <main className="shell">
-    <header className="hero"><p className="eyebrow">Monitorização da estufa</p><h1>GreenTwin</h1><p className="description">Leituras e histórico da miniestufa física.</p><p className="footnote">Cultura planeada: feijão-comum (<i>Phaseolus vulgaris</i>) · Estado: aguardando sementeira</p></header>
+
+    <header className="hero">
+      <p className="eyebrow">Monitorização da estufa</p>
+      <h1>GreenTwin</h1>
+      <p className="description">
+        Leituras e histórico da miniestufa física.
+      </p>
+      <p className="footnote">
+        Cultura planeada: feijão-comum
+        (<i>Phaseolus vulgaris</i>) · Estado: aguardando sementeira
+      </p>
+    </header>
+
+    <div className="operation-modes">
+
+      <button
+        type="button"
+        className={mode === 'monitoring' ? 'active' : ''}
+        aria-pressed={mode === 'monitoring'}
+        onClick={() => setMode('monitoring')}
+      >
+        Monitorização
+      </button>
+
+      <button
+        type="button"
+        className={mode === 'simulation' ? 'active' : ''}
+        aria-pressed={mode === 'simulation'}
+        onClick={() => setMode('simulation')}
+      >
+        Simulação
+      </button>
+
+    </div>
+
+    {mode === 'monitoring' ? (
+      <>
     <section className="status-card" aria-live="polite">
       <div><p className="card-label">Estado da comunicação</p><p className="connection-status">{status}</p></div>
       <span className={`service-badge ${api}`}><span className="status-indicator" />API: {api === 'online' ? 'disponível' : api === 'offline' ? 'indisponível' : 'a verificar'}</span>
@@ -83,17 +124,85 @@ export default function App() {
         <p className="footnote">Últimos valores recebidos; quando desatualizados não representam as condições atuais. Os estados dos atuadores são comandados e não confirmam o estado físico.</p>
       </>}
     </section>
+    <Greenhouse3D
+  temperature={reading?.telemetry.temperature_c}
+  humidity={reading?.telemetry.air_humidity_pct}
+  soilLeft={reading?.telemetry.soil_left_pct}
+  soilRight={reading?.telemetry.soil_right_pct}
+  luminosity={reading?.telemetry.light_lux}
+  fanOn={reading?.telemetry.fan_commanded_on}
+  lightOn={reading?.telemetry.light_commanded_on}
+  source={reading?.telemetry.data_source}
+  fresh={Boolean(current)}
+/>
+
+    <ControlPanel 
+    
+    />
+
     <section className="telemetry-panel" aria-labelledby="history-title">
-      <div className="panel-heading"><div><p className="card-label">Dados reais · hora local</p><h2 id="history-title">Histórico</h2></div><label className="period">Período <select value={hours} onChange={e => { setHistory(null); setHours(Number(e.target.value)) }}><option value={1}>Última hora</option><option value={6}>Últimas 6 horas</option><option value={24}>Últimas 24 horas</option></select></label></div>
-      {historyError ? <p className="empty-state warning">Não foi possível carregar o histórico.</p> : !history ? <p className="empty-state">A carregar histórico…</p> : history.records.length === 0 ? <p className="empty-state">Sem leituras reais neste período.</p> : <>
+      <div className="panel-heading">
+  <div>
+    <p className="card-label">
+      {historySource === 'real'
+        ? 'Dados reais'
+        : 'Dados de teste'} · Hora local
+    </p>
+    <h2 id="history-title">Histórico</h2>
+  </div>
+
+  <div className="history-controls">
+    <label className="period">
+      Origem
+      <select
+        value={historySource}
+        onChange={e => {
+          setHistory(null)
+          setHistorySource(e.target.value as 'real' | 'test')
+        }}
+      >
+        <option value="real">Dados reais</option>
+        <option value="test">Dados de teste</option>
+      </select>
+    </label>
+
+    <label className="period">
+      Período
+      <select
+        value={hours}
+        onChange={e => {
+          setHistory(null)
+          setHours(Number(e.target.value))
+        }}
+      >
+        <option value={1}>Última hora</option>
+        <option value={6}>Últimas 6 horas</option>
+        <option value={24}>Últimas 24 horas</option>
+      </select>
+    </label>
+  </div>
+</div>
+      {historyError ? <p className="empty-state warning">Não foi possível carregar o histórico.</p> : !history ? <p className="empty-state">A carregar histórico…</p> : history.records.length === 0 ? <p className="empty-state"> {historySource === 'real'? 'Sem leituras reais neste período.': 'Sem leituras de teste neste período.'}</p> : <>
         <p className="footnote">{history.records.length} leituras · {dateTime(history.records[0].received_at)} — {dateTime(history.records[history.records.length - 1].received_at)}{history.records.length === history.limit ? ' · limite atingido: apresentadas as leituras mais recentes' : ''}</p>
         <div className="charts">
           <Chart title="Temperatura" unit="°C" records={history.records} series={[{ key: 'temperature_c', label: 'Ar', color: '#e3a46f' }]} />
           <Chart title="Humidade" unit="%" records={history.records} series={[{ key: 'air_humidity_pct', label: 'Ar', color: '#80c5de' }, { key: 'soil_left_pct', label: 'Solo esquerdo', color: '#a5d29c' }, { key: 'soil_right_pct', label: 'Solo direito', color: '#d6c784' }]} />
           <Chart title="Luminosidade" unit="lux" records={history.records} series={[{ key: 'light_lux', label: 'Luz', color: '#e4cf81' }]} />
-        </div>
+                </div>
       </>}
     </section>
+
+      </>
+    ) : (
+      <SimulationPanel
+        initialTemperature={
+          current
+            ? reading?.telemetry.temperature_c
+            : undefined
+        }
+      />
+    )}
+
   </main>
 }
 

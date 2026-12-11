@@ -65,3 +65,465 @@ dd { margin: .45rem 0 0; font-size: 1.1rem; font-weight: 650; }
 .environment-alerts p { margin: .6rem 0 0; }
 .alert-warning { color: #ffd28b; font-weight: 650; }
 .alert-critical { color: #ffd6d1; background: #772f2b; border: 1px solid #ed8579; border-radius: 6px; padding: .65rem; font-weight: 700; }
+
+
+/* Controlos do histórico ambiental */
+
+.history-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .history-controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+
+/* Controlos da representação tridimensional */
+
+.twin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.twin-controls button {
+  background: #1b2b23;
+  color: #dce9e0;
+  border: 1px solid #40594b;
+  border-radius: 7px;
+  padding: 0.65rem 1rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.twin-controls button:hover {
+  background: #2b4235;
+  border-color: #86c49b;
+}
+
+.twin-controls button.active {
+  background: #304d3c;
+  border-color: #86c49b;
+}
+
+.twin-controls button:focus-visible {
+  outline: 2px solid #86c49b;
+  outline-offset: 3px;
+}
+
+.twin-canvas {
+  height: 560px;
+}
+
+.sensor-label {
+  background: rgba(16, 23, 20, 0.94);
+  border: 1px solid #668574;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+}
+
+.twin-state {
+  background: #16211c;
+  border: 1px solid #354a3e;
+  border-radius: 7px;
+  padding: 0.65rem 0.85rem;
+}
+
+.twin-state strong {
+  color: #dce9e0;
+}
+
+@media (max-width: 680px) {
+  .twin-canvas {
+    height: 380px;
+  }
+
+  .twin-controls button {
+    flex: 1 1 40%;
+  }
+}
+
+.sensor-label {
+  width: max-content;
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 6px 10px;
+  text-align: center;
+  pointer-events: none;
+}
+
+
+/* Modos de operação */
+
+.operation-modes {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.operation-modes button,
+.simulation-actions button {
+  background: #1b2b23;
+  color: #ecf3ef;
+  border: 1px solid #40594b;
+  border-radius: 8px;
+  padding: 0.85rem 1.4rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.operation-modes button.active {
+  background: #304d3c;
+  border-color: #86c49b;
+  color: #e2f5e7;
+}
+
+/* Painel de simulação */
+
+.simulation-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  min-width: 0;
+}
+
+.simulation-inputs {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+
+.simulation-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem;
+  background: #16211c;
+  border: 1px solid #354a3e;
+  border-radius: 8px;
+  color: #b9c8c1;
+  font-size: 0.9rem;
+}
+
+.simulation-inputs strong {
+  color: #ecf3ef;
+  font-size: 1.25rem;
+}
+
+.simulation-inputs input[type="range"] {
+  width: 100%;
+  accent-color: #86c49b;
+}
+
+.simulation-inputs select {
+  background: #1b2b23;
+  color: #ecf3ef;
+  border: 1px solid #40594b;
+  border-radius: 6px;
+  padding: 0.6rem;
+  font: inherit;
+}
+
+/* Controlo dos equipamentos */
+
+.actuator-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.actuator-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.25rem;
+  background: #16211c;
+  border: 1px solid #354a3e;
+  border-radius: 10px;
+}
+
+.actuator-card h4 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.actuator-card .footnote {
+  margin: 0;
+}
+
+.actuator-state {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.actuator-state.on {
+  color: #86c49b;
+}
+
+.actuator-state.off {
+  color: #91a69a;
+}
+
+.actuator-button {
+  margin-top: auto;
+  padding: 0.7rem;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actuator-button.on {
+  background: #472b29;
+  border: 1px solid #93615b;
+  color: #ffc9c2;
+}
+
+.actuator-button.off {
+  background: #294936;
+  border: 1px solid #60876d;
+  color: #c9efcf;
+}
+
+/* Execução da simulação */
+
+.simulation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.simulation-actions .simulation-primary {
+  background: #86c49b;
+  color: #102017;
+  border-color: #86c49b;
+}
+
+.simulation-fieldset:disabled button {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.simulation-error {
+  color: #ffc9c2;
+  background: #472b29;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+/* Resultados da simulação */
+
+.simulation-results {
+  margin-top: 2rem;
+  border-top: 1px solid #354a3e;
+  padding-top: 1rem;
+}
+
+.simulation-summary {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.simulation-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: #16211c;
+  border: 1px solid #354a3e;
+  border-radius: 8px;
+}
+
+.simulation-summary span {
+  color: #b9c8c1;
+  font-size: 0.85rem;
+}
+
+.simulation-summary strong {
+  font-size: 1.4rem;
+}
+
+.data-source.simulation {
+  border-color: #866b3d;
+  color: #e5c683;
+}
+
+/* Reprodução temporal da simulação */
+
+.simulation-player {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  background: #16211c;
+  border: 1px solid #40594b;
+  border-radius: 10px;
+}
+
+.simulation-player h3 {
+  margin: 0.4rem 0;
+}
+
+.simulation-current {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+}
+
+.simulation-current span {
+  color: #b9c8c1;
+  font-size: 0.9rem;
+}
+
+.simulation-current strong {
+  color: #86c49b;
+  font-size: 2rem;
+}
+
+.simulation-player input[type="range"] {
+  width: 100%;
+  accent-color: #86c49b;
+  cursor: pointer;
+}
+
+.actuator-grid {
+  grid-template-columns:
+    repeat(auto-fit, minmax(180px, 1fr));
+}
+
+
+
+/* Painel de controlo remoto MQTT */
+
+.remote-control-panel {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  background: #16211c;
+  border: 1px solid #40594b;
+  border-radius: 12px;
+}
+
+.remote-control-panel h2 {
+  margin: 0.4rem 0;
+}
+
+.remote-test-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid #b89a56;
+  color: #e7c779;
+  background: rgba(184, 154, 86, 0.08);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.remote-control-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 1.2rem 0;
+}
+
+.remote-equipment {
+  padding: 1.2rem;
+  background: #1b2a22;
+  border: 1px solid #40594b;
+  border-radius: 10px;
+}
+
+.remote-equipment h3 {
+  margin: 0.5rem 0;
+}
+
+.remote-equipment p {
+  font-size: 0.85rem;
+  color: #b9c8c1;
+}
+
+.remote-state {
+  display: block;
+  margin: 0.7rem 0;
+  color: #86c49b;
+  font-size: 1.3rem;
+}
+
+.remote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.remote-actions button {
+  flex: 1;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #638773;
+  border-radius: 6px;
+  background: #243b2d;
+  color: #dcebe1;
+  cursor: pointer;
+}
+
+.remote-actions button:hover:not(:disabled) {
+  background: #365b44;
+}
+
+.remote-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.remote-command-status {
+  padding: 1rem;
+  border: 1px solid #40594b;
+  border-radius: 8px;
+  background: #121b17;
+}
+
+.remote-command-status.confirmed {
+  border-color: #69a87d;
+  color: #91d5a5;
+}
+
+.remote-command-status.pending,
+.remote-command-status.timeout {
+  border-color: #b89a56;
+  color: #e7c779;
+}
+
+.remote-command-status.failed,
+.remote-command-status.rejected {
+  border-color: #b45b5b;
+  color: #ef9a9a;
+}
+
+.remote-command-id {
+  color: #9eafa5;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.remote-error {
+  color: #ef9a9a;
+  font-size: 0.85rem;
+}

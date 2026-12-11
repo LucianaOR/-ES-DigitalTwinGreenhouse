@@ -1,57 +1,48 @@
+
 # Frontend
-frontend/node_modules/
-frontend/dist/
-
-# Python
-backend/.venv/
-backend/__pycache__/
-backend/**/*.py[cod]
-.pytest_cache/
-
-# Environment and local data
-.env
-.env.*
-!.env.example
-*.sqlite3
-*.db
-
-# Editor and operating system
-.DS_Store
-.vscode/
-.idea/
-
-# Credenciais locais do ESP32
-firmware/GreenTwinESP32/config.h
-
-# Dependências, ambientes e ficheiros gerados
 node_modules/
 dist/
+
+# Python
+/es/
 .venv/
 venv/
 env/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.cache/
 .coverage
 htmlcov/
+.cache/
 
-# Segredos e dados locais
-config.h
+# Variáveis de ambiente
+.env
+.env.*
 *.env
 *.env.*
-!*.env.example
 !.env.example
+!*.env.example
+
+# Bases de dados locais
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+
+# Credenciais locais do ESP32
+firmware/GreenTwinESP32/config.h
+
+# Certificados e chaves privadas
 *.pem
 *.key
 *.p12
 *.pfx
-*credentials*
-*secret*
-*mqtt*password*
-*password*
-*.sqlite
-*.sqlite3-*
-*.db-*
-*.csv
+
+# Editor e sistema operativo
+.DS_Store
+.vscode/
+.idea/

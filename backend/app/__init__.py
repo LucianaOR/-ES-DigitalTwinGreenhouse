@@ -7,6 +7,8 @@ import os
 from typing import Any
 
 from flask import Flask, Response, jsonify, request, stream_with_context
+from .simulation import simulate_environment
+from .commands import create_command, CommandRegistry
 
 from .environment import LIMITS, environmental_warnings
 from .mqtt_consumer import MqttConfig, MqttConsumer
@@ -18,6 +20,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     """Cria a aplicação web GreenTwin."""
     app = Flask(__name__)
     app.config.from_mapping(
+        COMMAND_TEST_ENABLED=os.getenv("COMMAND_TEST_ENABLED", "false").lower() == "true",
         TELEMETRY_DB_PATH=os.getenv("TELEMETRY_DB_PATH", os.path.join(app.instance_path, "telemetry.sqlite3")),
         MQTT_AUTOSTART=os.getenv("MQTT_AUTOSTART", "true").lower() == "true",
         TELEMETRY_STALE_AFTER_SECONDS=int(os.getenv("TELEMETRY_STALE_AFTER_SECONDS", "60")),
@@ -27,10 +30,100 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     store = SQLiteTelemetryStore(app.config["TELEMETRY_DB_PATH"])
     app.extensions["telemetry_store"] = store
+    command_registry = CommandRegistry()
+    app.extensions["command_registry"] = command_registry
 
     @app.get("/api/v1/health")
     def health() -> tuple[object, int]:
         return jsonify(service="greentwin-backend", status="ok"), 200
+
+    @app.post("/api/v1/simulation")
+    def run_simulation():
+        data = request.get_json(silent=True)
+
+        try:
+            result = simulate_environment(data)
+            return jsonify(result), 200
+
+        except ValueError as error:
+            return jsonify(
+                status="error",
+                error=str(error)
+            ), 400
+
+
+    @app.post("/api/v1/commands/test")
+    def send_test_command():
+
+        if not app.config["COMMAND_TEST_ENABLED"]:
+            return jsonify(
+                status="error",
+                error="Comandos de teste desativados."
+            ), 403
+
+        try:
+            command = create_command(
+                request.get_json(silent=True)
+            )
+
+        except ValueError as error:
+            return jsonify(
+                status="error",
+                error=str(error)
+            ), 400
+
+        consumer = app.extensions.get(
+            "mqtt_consumer"
+        )
+
+        if consumer is None:
+            return jsonify(
+                status="error",
+                error="MQTT indisponível."
+            ), 503
+
+        
+        command_registry.register(command)
+
+        if not consumer.publish_test_command(command):
+
+            command_registry.mark_failed(
+                command["command_id"]
+            )
+
+            return jsonify(
+                status="failed",
+                error="Publicação não confirmada.",
+                command=command
+            ), 503
+
+        return jsonify(
+            status="published",
+            command=command
+        ), 202
+
+
+
+    @app.get("/api/v1/commands/test/<command_id>")
+    def get_test_command(command_id):
+
+        if not app.config["COMMAND_TEST_ENABLED"]:
+            return jsonify(
+                status="error",
+                error="Comandos de teste desativados."
+            ), 403
+
+        record = command_registry.get(command_id)
+
+        if record is None:
+            return jsonify(
+                status="error",
+                error="Comando não encontrado."
+            ), 404
+
+        return jsonify(record), 200
+
+
 
     @app.get("/api/v1/telemetry/latest")
     def latest_telemetry() -> tuple[object, int]:
@@ -111,10 +204,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     if app.config["MQTT_AUTOSTART"]:
         consumer = MqttConsumer(store, MqttConfig.from_environment())
+
+        if app.config["COMMAND_TEST_ENABLED"]:
+            consumer.command_registry = command_registry
+
         consumer.start()
         app.extensions["mqtt_consumer"] = consumer
 
     return app
+
 
 
 def _telemetry_response(record: TelemetryRecord, stale_after_seconds: int) -> dict[str, object]:
